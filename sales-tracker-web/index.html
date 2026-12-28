@@ -1,0 +1,1077 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SalesFlow - Control de Clientes y Compras</title>
+    <meta name="description" content="Gestiona tus clientes y registra sus compras de forma rápida, moderna y sin conexión.">
+    <!-- PWA Settings -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#4f46e5">
+    <link rel="apple-touch-icon" href="icon.png">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Stylesheet -->
+    <link rel="stylesheet" href="styles.css?v=21">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Auto-update Service Worker cache -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.getRegistrations().then(function(regs) {
+                regs.forEach(function(r) { r.update(); });
+            });
+        }
+        window.onerror = function(message, source, lineno, colno, error) {
+            alert("Error de JS: " + message + "\nLínea: " + lineno + "\nArchivo: " + source);
+            return false;
+        };
+    </script>
+</head>
+<body>
+    <!-- Auth Overlay Container -->
+    <div class="auth-overlay" id="authOverlay">
+        <div class="auth-card">
+            <div class="auth-header">
+                <div class="logo" style="justify-content: center; margin-bottom: 12px;">
+                    <div class="logo-icon">
+                        <i data-lucide="shopping-bag"></i>
+                    </div>
+                    <h1 style="font-size: 24px;">SalesFlow Cloud</h1>
+                </div>
+                <p id="authSubtitle" style="color: var(--text-secondary); font-size: 13px;">Inicia sesión para respaldar tus datos en la nube</p>
+            </div>
+            
+            <form id="authForm" onsubmit="event.preventDefault();" style="margin-top: 20px;">
+                <div class="form-group" style="text-align: left;">
+                    <label for="authEmail">Correo Electrónico</label>
+                    <div class="input-wrapper">
+                        <i data-lucide="mail" class="field-icon"></i>
+                        <input type="email" id="authEmail" placeholder="correo@ejemplo.com" required>
+                    </div>
+                </div>
+                <div class="form-group" style="text-align: left;">
+                    <label for="authPassword">Contraseña</label>
+                    <div class="input-wrapper">
+                        <i data-lucide="lock" class="field-icon"></i>
+                        <input type="password" id="authPassword" placeholder="••••••••" required>
+                    </div>
+                    <p id="passwordHint" style="margin: 6px 0 0 2px; font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 5px;">
+                        <i data-lucide="info" style="width:13px;height:13px;flex-shrink:0;"></i>
+                        <span>Mínimo 7 caracteres y al menos 1 mayúscula</span>
+                    </p>
+                </div>
+                
+                <button type="submit" class="btn-primary" id="authSubmitBtn" style="margin-top: 10px;">
+                    <i data-lucide="log-in"></i> <span id="authSubmitBtnText">Iniciar Sesión</span>
+                </button>
+
+                <div style="text-align: center; margin-top: 12px;">
+                    <a href="#" id="forgotPasswordLink" style="font-size: 12px; color: var(--text-muted); text-decoration: none;">¿Olvidaste tu contraseña?</a>
+                </div>
+            </form>
+            
+            <div class="auth-footer" style="margin-top: 20px; font-size: 13px; display: flex; flex-direction: column; align-items: center; gap: 8px;">
+                <div>
+                    <span id="authToggleText" style="color: var(--text-muted);">¿No tienes una cuenta?</span>
+                    <a href="#" id="authToggleLink" style="color: var(--accent-color); text-decoration: none; font-weight: 600; margin-left: 5px;">Registrarse aquí</a>
+                </div>
+                <button type="button" id="skipAuthBtn" style="background: none; border: none; color: var(--text-muted); font-size: 12px; margin-top: 6px; cursor: pointer; text-decoration: underline;">Continuar en modo local (sin cuenta)</button>
+            </div>
+
+            <!-- ── Forgot Password: Step 1 (enter email) ── -->
+            <div id="forgotStep1" style="display:none; margin-top: 20px;">
+                <p style="color: var(--text-secondary); font-size: 13px; margin-bottom: 16px;">
+                    Ingresa tu correo y te enviaremos un código de 5 dígitos.
+                </p>
+                <div class="form-group" style="text-align: left;">
+                    <label for="forgotEmail">Correo Electrónico</label>
+                    <div class="input-wrapper">
+                        <i data-lucide="mail" class="field-icon"></i>
+                        <input type="email" id="forgotEmail" placeholder="correo@ejemplo.com">
+                    </div>
+                </div>
+                <button class="btn-primary" id="sendCodeBtn" style="margin-top: 8px;">
+                    <i data-lucide="send"></i> Enviar Código
+                </button>
+                <div style="text-align:center; margin-top: 12px;">
+                    <a href="#" id="backToLoginFromStep1" style="font-size: 12px; color: var(--text-muted); text-decoration: none;">← Volver al inicio de sesión</a>
+                </div>
+            </div>
+
+            <!-- ── Forgot Password: Step 2 (enter code) ── -->
+            <div id="forgotStep2" style="display:none; margin-top: 20px;">
+                <p style="color: var(--text-secondary); font-size: 13px; margin-bottom: 16px;">
+                    Revisa tu bandeja de entrada. Ingresa el código de 5 dígitos enviado a <strong id="forgotEmailDisplay"></strong>.
+                </p>
+                <div class="form-group" style="text-align: left;">
+                    <label for="forgotCode">Código de Verificación</label>
+                    <div class="input-wrapper">
+                        <i data-lucide="key-round" class="field-icon"></i>
+                        <input type="text" id="forgotCode" placeholder="_ _ _ _ _" maxlength="5" 
+                               style="letter-spacing: 8px; font-size: 20px; font-weight: 700; text-align: center;">
+                    </div>
+                </div>
+                <button class="btn-primary" id="verifyCodeBtn" style="margin-top: 8px;">
+                    <i data-lucide="shield-check"></i> Verificar Código
+                </button>
+                <div style="text-align: center; margin-top: 12px; font-size: 12px; color: var(--text-muted);">
+                    ¿No recibió el correo? 
+                    <a href="#" id="resendCodeBtn" style="color: var(--accent-color); text-decoration: none; font-weight: 600;">Reenviar</a>
+                </div>
+                <div style="text-align:center; margin-top: 8px;">
+                    <a href="#" id="backToLoginFromStep2" style="font-size: 12px; color: var(--text-muted); text-decoration: none;">← Volver al inicio de sesión</a>
+                </div>
+            </div>
+
+            <!-- ── Forgot Password: Step 3 (new password) ── -->
+            <div id="forgotStep3" style="display:none; margin-top: 20px;">
+                <p style="color: var(--text-secondary); font-size: 13px; margin-bottom: 16px;">
+                    ¡Código verificado! Ahora ingresa tu nueva contraseña.
+                </p>
+                <div class="form-group" style="text-align: left;">
+                    <label for="newPassword">Nueva Contraseña</label>
+                    <div class="input-wrapper">
+                        <i data-lucide="lock" class="field-icon"></i>
+                        <input type="password" id="newPassword" placeholder="••••••••">
+                    </div>
+                    <p id="newPasswordHint" style="margin: 6px 0 0 2px; font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 5px;">
+                        <i data-lucide="info" style="width:13px;height:13px;flex-shrink:0;"></i>
+                        <span>Mínimo 7 caracteres y al menos 1 mayúscula</span>
+                    </p>
+                </div>
+                <button class="btn-primary" id="resetPasswordBtn" style="margin-top: 8px;">
+                    <i data-lucide="check-circle"></i> Guardar Nueva Contraseña
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="app-container">
+        <!-- Background glows -->
+        <div class="bg-glow bg-glow-1"></div>
+        <div class="bg-glow bg-glow-2"></div>
+
+        <!-- Sidebar -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <div class="logo">
+                    <div class="logo-icon">
+                        <i data-lucide="shopping-bag"></i>
+                    </div>
+                    <h1>SalesFlow</h1>
+                </div>
+                <button class="btn-icon theme-toggle" id="themeToggleBtn" title="Cambiar Tema">
+                    <i data-lucide="sun" class="sun-icon"></i>
+                    <i data-lucide="moon" class="moon-icon"></i>
+                </button>
+                <button class="btn-icon mobile-close-btn" id="mobileCloseBtn">
+                    <i data-lucide="x"></i>
+                </button>
+            </div>
+
+            <div class="sidebar-search">
+                <div class="search-wrapper">
+                    <i data-lucide="search" class="search-icon"></i>
+                    <input type="text" id="searchInput" placeholder="Buscar cliente...">
+                </div>
+            </div>
+
+
+
+            <!-- Contacts list -->
+            <div class="contacts-section">
+                <div class="section-header">
+                    <h3>Contactos / Clientes</h3>
+                    <span class="contacts-count" id="contactsCount">0 clientes</span>
+                </div>
+                <div class="contacts-list" id="contactsList">
+                    <!-- Dynamic rendering -->
+                    <div class="placeholder-text">
+                        <i data-lucide="users"></i>
+                        <p>No tienes clientes registrados</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="user-profile-card" id="userProfileCard" style="padding: 12px 24px; border-top: 1px solid var(--border-color); margin-top: auto; display: flex; align-items: center; gap: 10px;">
+                <div class="user-avatar" id="userAvatar" style="width: 32px; height: 32px; border-radius: 50%; background: var(--accent-color); color: white; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 13px; flex-shrink: 0;">U</div>
+                <div class="user-info" style="flex-grow: 1; overflow: hidden; font-size: 12px;">
+                    <div id="userEmailText" style="font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-primary);">usuario@ejemplo.com</div>
+                    <a href="#" id="logoutBtn" style="color: var(--danger-color); text-decoration: none; font-size: 11px; font-weight: 500;">Cerrar sesión</a>
+                </div>
+            </div>
+
+            <div class="sidebar-footer">
+                <button class="btn-primary" id="addClientBtn">
+                    <i data-lucide="user-plus"></i> Nuevo Cliente
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <header class="main-header">
+                <div style="display: flex; gap: 8px; align-items: center;">
+                    <button class="btn-icon" id="menuBtn" title="Menú Principal" style="display: flex;">
+                        <i data-lucide="menu"></i>
+                    </button>
+                    <button class="btn-icon mobile-only-btn" id="clientSidebarBtn" title="Ver Clientes">
+                        <i data-lucide="users"></i>
+                    </button>
+                </div>
+                
+                <div class="header-actions">
+                    <!-- Menú Tres Puntos (todas las opciones reunidas aquí) -->
+                    <div style="position: relative;">
+                        <button class="btn-icon" id="moreOptionsBtn" title="Más opciones" onclick="event.stopPropagation(); document.getElementById('moreOptionsMenu').classList.toggle('show');">
+                            <i data-lucide="more-vertical"></i>
+                            <span class="alert-badge" id="alertBadge" style="display:none;"></span>
+                        </button>
+                        <!-- Dropdown Menu -->
+                        <div class="dropdown-menu" id="moreOptionsMenu">
+                            <button class="dropdown-item" id="dropdownDashboard">
+                                <i data-lucide="layout-dashboard"></i> Dashboard
+                            </button>
+                            <button class="dropdown-item" id="dropdownSearch">
+                                <i data-lucide="search"></i> Buscar Ventas
+                            </button>
+                            <button class="dropdown-item" id="dropdownPending">
+                                <i data-lucide="clock"></i> Cobros Pendientes
+                                <span class="dropdown-badge" id="pendingBadge" style="display:none;">0</span>
+                            </button>
+                            <button class="dropdown-item" id="dropdownStock">
+                                <i data-lucide="package"></i> Stock de Productos
+                                <span class="dropdown-badge danger" id="stockBadge" style="display:none;">!</span>
+                            </button>
+                            <div class="dropdown-divider"></div>
+                            <button class="dropdown-item" id="dropdownClientChart">
+                                <i data-lucide="bar-chart-2"></i> Gráfico del Cliente
+                            </button>
+                            <button class="dropdown-item" id="dropdownClientHistory">
+                                <i data-lucide="layers"></i> Ver Historial a Fondo
+                            </button>
+                            <button class="dropdown-item" id="dropdownNavGraficos">
+                                <i data-lucide="pie-chart"></i> Gráfico General de Ventas
+                            </button>
+                            <div class="dropdown-divider"></div>
+                            <button class="dropdown-item" id="dropdownImportExcel">
+                                <i data-lucide="upload"></i> Importar Excel / CSV
+                            </button>
+                            <button class="dropdown-item" id="dropdownExportExcel">
+                                <i data-lucide="download"></i> Exportar a Excel
+                            </button>
+                            <div class="dropdown-divider"></div>
+                            <button class="dropdown-item" id="dropdownConfig">
+                                <i data-lucide="settings"></i> Configuración
+                            </button>
+                            <button class="dropdown-item" id="dropdownInstall">
+                                <i data-lucide="smartphone"></i> Instalar App
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Active Client Details / Purchase History -->
+            <div class="client-detail-pane" id="clientDetailPane">
+                <div class="client-profile-header">
+                    <div class="client-avatar" id="clientAvatar">C</div>
+                    <div class="client-info">
+                        <h2 id="clientNameTitle">Cargando...</h2>
+                        <p id="clientPhoneSub">Sin teléfono</p>
+                    </div>
+                    
+                    <div class="client-actions">
+                        <button class="btn-danger-light" id="deleteClientBtn" title="Eliminar Cliente">
+                            <i data-lucide="trash-2"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Stats summary -->
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-icon purple"><i data-lucide="shopping-cart"></i></div>
+                        <div class="stat-data">
+                            <span class="stat-num" id="totalPurchasesNum">0</span>
+                            <span class="stat-label">Compras totales</span>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon green"><i data-lucide="package"></i></div>
+                        <div class="stat-data">
+                            <span class="stat-num" id="totalItemsNum">0</span>
+                            <span class="stat-label">Productos llevados</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Split layout: Add Purchase Form & Purchase History -->
+                <div class="detail-split">
+                    <!-- Form -->
+                    <div class="form-container">
+                        <h3>Registrar Nueva Compra</h3>
+                        <form id="purchaseForm" onsubmit="event.preventDefault();">
+                            <div class="form-group">
+                                <label for="productName">Producto</label>
+                                <div class="input-wrapper">
+                                    <i data-lucide="tag" class="field-icon"></i>
+                                    <input type="text" id="productName" placeholder="Ej. Camiseta, Café, Zapatos..." required autocomplete="off">
+                                    <div class="product-autocomplete" id="productAutocomplete"></div>
+                                </div>
+                            </div>
+                            <div class="form-row form-row-3" style="display: flex; flex-wrap: wrap;">
+                                <div class="form-group" style="flex: 1; min-width: 120px;">
+                                    <label for="productQty">Cantidad</label>
+                                    <div class="input-wrapper">
+                                        <i data-lucide="hash" class="field-icon" style="pointer-events: none;"></i>
+                                        <input type="number" id="productQty" min="1" value="1" required style="min-width: 0;">
+                                    </div>
+                                </div>
+                                <div class="form-group" style="flex: 1; min-width: 120px;">
+                                    <label for="productPrice">Precio Unit. (Opc.)</label>
+                                    <div class="input-wrapper">
+                                        <i data-lucide="dollar-sign" class="field-icon" style="pointer-events: none;"></i>
+                                        <input type="number" id="productPrice" min="0" step="0.01" placeholder="0.00" style="min-width: 0;">
+                                    </div>
+                                </div>
+                                <div class="form-group" style="flex: 1; min-width: 140px;">
+                                    <label for="productDate">Fecha</label>
+                                    <div class="input-wrapper">
+                                        <i data-lucide="calendar" class="field-icon" style="pointer-events: none;"></i>
+                                        <input type="date" id="productDate" style="min-width: 0;">
+                                    </div>
+                                </div>
+                            </div>
+                            <!-- Pendiente de cobro toggle -->
+                            <label class="pending-toggle-label" for="pendingCheck">
+                                <div class="pending-toggle-inner">
+                                    <i data-lucide="clock" style="width:15px;height:15px;"></i>
+                                    <span>Marcar como pendiente de cobro</span>
+                                </div>
+                                <div class="toggle-switch">
+                                    <input type="checkbox" id="pendingCheck">
+                                    <span class="toggle-slider"></span>
+                                </div>
+                            </label>
+                            <button type="submit" class="btn-primary" id="savePurchaseBtn">
+                                <i data-lucide="plus-circle"></i> Agregar Compra
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- History -->
+                    <div class="history-container">
+                        <div class="history-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                            <h3 style="margin:0;">Historial de Compras</h3>
+                            <div style="display:flex; align-items:center; gap:8px;">
+                                <select id="purchaseHistoryFilter" style="padding: 6px 10px; font-size: 13px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--input-bg); color: var(--text-primary); cursor: pointer;">
+                                    <option value="Mensual">Mensual</option>
+                                    <option value="Anual">Anual</option>
+                                    <option value="Todo" selected>Todo</option>
+                                </select>
+                                <button type="button" class="btn-secondary" id="openDeepHistoryBtn" title="Ver historial a fondo y fecha exacta en que se sumó cada producto" style="padding: 6px 12px; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; border-radius: 8px;">
+                                    <i data-lucide="layers"></i> Ver a fondo
+                                </button>
+                            </div>
+                        </div>
+                        <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" style="display:none;">
+
+                        <div class="purchase-history-list" id="purchaseHistoryList">
+                            <!-- Dynamic rendering -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Welcome Pane / Dashboard -->
+            <div class="welcome-pane" id="welcomePane">
+                <!-- Dashboard Content -->
+                <div class="dashboard-content" id="dashboardContent">
+                    <div class="dashboard-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                        <div>
+                            <h2 class="dashboard-title">Resumen del Mes</h2>
+                            <p class="dashboard-subtitle" id="dashboardMonthLabel">cargando...</p>
+                        </div>
+                        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                            <div style="display:inline-flex; align-items:center; gap:6px; background:var(--input-bg); border:1px solid var(--border-color); border-radius:10px; padding:3px 10px;">
+                                <i data-lucide="calendar" style="width:14px; height:14px; color:var(--accent-color);"></i>
+                                <select id="dashboardMonthSelect" style="padding: 7px 4px; font-size: 13px; font-weight: 500; border: none; background: transparent; color: var(--text-primary); cursor: pointer; outline: none;">
+                                    <!-- Dinámico por mes -->
+                                </select>
+                            </div>
+                            <button class="btn-primary" id="welcomeAddClientBtn" style="width:auto; padding: 10px 18px; font-size:13px;">
+                                <i data-lucide="user-plus"></i> Nuevo Cliente
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- KPI cards -->
+                    <div class="dashboard-kpis" id="dashboardKpis">
+                        <div class="kpi-card green" style="cursor: pointer;" onclick="document.getElementById('menuNavGraficos').click()">
+                            <div class="kpi-icon"><i data-lucide="trending-up"></i></div>
+                            <div class="kpi-data">
+                                <span class="kpi-num" id="kpiMonthTotal">$0.00</span>
+                                <span class="kpi-label">Total vendido</span>
+                            </div>
+                        </div>
+                        <div class="kpi-card purple" style="cursor: pointer;" onclick="document.getElementById('menuNavStock').click()">
+                            <div class="kpi-icon"><i data-lucide="package"></i></div>
+                            <div class="kpi-data">
+                                <span class="kpi-num" id="kpiTopProduct">—</span>
+                                <span class="kpi-label">Producto más vendido</span>
+                            </div>
+                        </div>
+                        <div class="kpi-card blue" style="cursor: pointer;" onclick="document.getElementById('menuNavClientes').click()">
+                            <div class="kpi-icon"><i data-lucide="user"></i></div>
+                            <div class="kpi-data">
+                                <span class="kpi-num" id="kpiTopClient">—</span>
+                                <span class="kpi-label">Cliente que más compra</span>
+                            </div>
+                        </div>
+                        <div class="kpi-card orange" style="cursor: pointer;" onclick="document.getElementById('menuNavPending').click()">
+                            <div class="kpi-icon"><i data-lucide="clock"></i></div>
+                            <div class="kpi-data">
+                                <span class="kpi-num" id="kpiPending">0</span>
+                                <span class="kpi-label">Cobros pendientes</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Monthly Chart Card in Dashboard -->
+                    <div class="dashboard-chart-card" style="background: var(--panel-bg); border: 1px solid var(--border-color); border-radius: 20px; padding: 22px; margin-top: 20px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <div class="stat-icon purple" style="width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center;">
+                                    <i data-lucide="bar-chart-2"></i>
+                                </div>
+                                <div>
+                                    <h3 style="margin: 0; font-size: 16px; font-weight: 600;">Gráfico Mensual</h3>
+                                    <span id="dashboardChartSubtitle" style="font-size: 12px; color: var(--text-secondary);">Rendimiento y ventas del mes</span>
+                                </div>
+                            </div>
+                            <div class="chart-filter-tabs" style="margin: 0;">
+                                <button type="button" class="chart-filter-tab active" id="dashChartTabDaily" data-mode="daily">Por Día</button>
+                                <button type="button" class="chart-filter-tab" id="dashChartTabClients" data-mode="clients">Por Cliente</button>
+                                <button type="button" class="chart-filter-tab" id="dashChartTabProducts" data-mode="products">Por Producto</button>
+                            </div>
+                        </div>
+
+                        <div style="position: relative; min-height: 250px; display: flex; justify-content: center; align-items: center;">
+                            <canvas id="dashboardMonthlyChart" style="max-height: 280px; width: 100%;"></canvas>
+                            <div id="dashboardChartEmpty" style="display: none; flex-direction: column; align-items: center; justify-content: center; color: var(--text-muted); gap: 10px; padding: 30px;">
+                                <i data-lucide="shopping-bag" style="width: 36px; height: 36px;"></i>
+                                <p style="font-size: 13px;">No hay ventas registradas en el mes seleccionado</p>
+                            </div>
+                        </div>
+                        <div id="dashboardChartLegend" style="margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;"></div>
+                    </div>
+
+                    <!-- Stock alerts in dashboard -->
+                    <div class="dashboard-alerts" id="dashboardAlerts" style="display:none;">
+                        <div class="dashboard-section-title">
+                            <i data-lucide="alert-triangle"></i> Alertas de Stock Bajo
+                        </div>
+                        <div id="dashboardAlertsList"></div>
+                    </div>
+
+                    <!-- Recent pending payments -->
+                    <div class="dashboard-section" id="dashboardPendingSection" style="display:none;">
+                        <div class="dashboard-section-title">
+                            <i data-lucide="clock"></i> Cobros Pendientes Recientes
+                            <button class="btn-link" id="dashboardViewAllPending">Ver todos</button>
+                        </div>
+                        <div id="dashboardPendingList"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Charts Pane -->
+            <div class="charts-pane" id="chartsPane" style="display:none;">
+                <div class="charts-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                    <div>
+                        <h2>Gráficos de Ventas</h2>
+                        <p>Visualizá tus datos de compras e ingresos</p>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:8px;">
+                        <label for="chartMonthSelect" style="font-size:13px; font-weight:600; color:var(--text-secondary); display:flex; align-items:center; gap:6px;">
+                            <i data-lucide="calendar" style="width:15px;height:15px;"></i> Mes:
+                        </label>
+                        <select id="chartMonthSelect" style="padding: 7px 12px; font-size: 13px; font-weight: 500; border-radius: 10px; border: 1px solid var(--border-color); background: var(--input-bg); color: var(--text-primary); cursor: pointer;">
+                            <option value="all">Histórico completo</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Resumen métricas del mes seleccionado -->
+                <div class="stats-grid" style="grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 16px; margin-bottom: 20px;">
+                    <div class="stat-card" style="padding: 12px 14px; gap: 10px;">
+                        <div class="stat-icon green"><i data-lucide="dollar-sign"></i></div>
+                        <div class="stat-data">
+                            <span class="stat-num" id="chartStatTotalRevenue" style="font-size: 17px;">$0.00</span>
+                            <span class="stat-label">Ingresos Totales</span>
+                        </div>
+                    </div>
+                    <div class="stat-card" style="padding: 12px 14px; gap: 10px;">
+                        <div class="stat-icon blue"><i data-lucide="users"></i></div>
+                        <div class="stat-data">
+                            <span class="stat-num" id="chartStatActiveClients" style="font-size: 17px;">0</span>
+                            <span class="stat-label">Clientes Activos</span>
+                        </div>
+                    </div>
+                    <div class="stat-card" style="padding: 12px 14px; gap: 10px;">
+                        <div class="stat-icon purple"><i data-lucide="shopping-cart"></i></div>
+                        <div class="stat-data">
+                            <span class="stat-num" id="chartStatTotalPurchases" style="font-size: 17px;">0</span>
+                            <span class="stat-label">Compras Realizadas</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Filter tabs -->
+                <div class="chart-filter-tabs">
+                    <button class="chart-filter-tab active" data-filter="ingresos">Por Ingresos</button>
+                    <button class="chart-filter-tab" data-filter="clientes">Por Clientes</button>
+                    <button class="chart-filter-tab" data-filter="productos">Por Productos</button>
+                </div>
+
+                <div class="chart-layout" style="margin-top: 20px;">
+                    <div class="chart-canvas-wrapper">
+                        <canvas id="salesChart"></canvas>
+                        <div class="chart-empty" id="chartEmpty" style="display:none;">
+                            <i data-lucide="bar-chart-2"></i>
+                            <p>Sin datos para mostrar</p>
+                        </div>
+                    </div>
+                    <div class="chart-legend" id="chartLegend"></div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modals -->
+    <!-- Client Specific Chart Modal -->
+    <div class="modal" id="clientChartModal">
+        <div class="modal-content" style="max-width: 650px; width: 95%;">
+            <div class="modal-header">
+                <div style="display: flex; align-items: center; gap: 12px;">
+                    <div class="stat-icon purple" style="width: 38px; height: 38px; border-radius: 12px; display: flex; align-items: center; justify-content: center;">
+                        <i data-lucide="bar-chart-2"></i>
+                    </div>
+                    <div>
+                        <h2 id="clientChartModalTitle" style="font-size: 18px; margin: 0;">Gráfico del Cliente</h2>
+                        <span id="clientChartModalSubtitle" style="font-size: 12px; color: var(--text-secondary);">Análisis de consumo y compras</span>
+                    </div>
+                </div>
+                <button class="btn-icon" id="closeClientChartModalBtn"><i data-lucide="x"></i></button>
+            </div>
+
+            <!-- Client mini summary stat cards -->
+            <div class="stats-grid" style="grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px;">
+                <div class="stat-card" style="padding: 12px 14px; gap: 10px;">
+                    <div class="stat-icon green" style="width: 32px; height: 32px; border-radius: 8px;"><i data-lucide="dollar-sign"></i></div>
+                    <div class="stat-data">
+                        <span class="stat-num" id="clientChartTotalSpent" style="font-size: 16px;">$0.00</span>
+                        <span class="stat-label" style="font-size: 11px;">Total Gastado</span>
+                    </div>
+                </div>
+                <div class="stat-card" style="padding: 12px 14px; gap: 10px;">
+                    <div class="stat-icon purple" style="width: 32px; height: 32px; border-radius: 8px;"><i data-lucide="shopping-cart"></i></div>
+                    <div class="stat-data">
+                        <span class="stat-num" id="clientChartPurchasesCount" style="font-size: 16px;">0</span>
+                        <span class="stat-label" style="font-size: 11px;">Compras</span>
+                    </div>
+                </div>
+                <div class="stat-card" style="padding: 12px 14px; gap: 10px;">
+                    <div class="stat-icon" style="width: 32px; height: 32px; border-radius: 8px; background: rgba(99, 102, 241, 0.12); color: #6366f1;"><i data-lucide="package"></i></div>
+                    <div class="stat-data">
+                        <span class="stat-num" id="clientChartItemsCount" style="font-size: 16px;">0</span>
+                        <span class="stat-label" style="font-size: 11px;">Productos</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Client Chart Filter selector (Por Productos / Evolución en el Tiempo) -->
+            <div class="chart-filter-tabs" style="margin-bottom: 16px;">
+                <button class="chart-filter-tab active" id="clientChartTabProducts">Por Productos</button>
+                <button class="chart-filter-tab" id="clientChartTabTimeline">Evolución en el Tiempo</button>
+            </div>
+
+            <!-- Canvas & Legend container -->
+            <div style="background: var(--panel-bg); border: 1px solid var(--border-color); border-radius: 18px; padding: 20px;">
+                <div style="position: relative; min-height: 220px; display: flex; justify-content: center; align-items: center;">
+                    <canvas id="currentClientChartCanvas" style="max-height: 260px;"></canvas>
+                    <div id="currentClientChartEmpty" style="display: none; flex-direction: column; align-items: center; justify-content: center; color: var(--text-muted); gap: 10px; padding: 30px;">
+                        <i data-lucide="shopping-bag" style="width: 36px; height: 36px;"></i>
+                        <p style="font-size: 13px;">Este cliente todavía no tiene compras registradas</p>
+                    </div>
+                </div>
+                <div id="currentClientChartLegend" style="margin-top: 16px; display: flex; flex-direction: column; gap: 8px; max-height: 150px; overflow-y: auto;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Unified Excel Modal (Import / Export) -->
+    <div class="modal" id="excelModal">
+        <div class="modal-content" style="max-width: 500px;">
+            <div class="modal-header">
+                <h2><i data-lucide="file-spreadsheet" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"></i>Excel</h2>
+                <button class="btn-icon" id="closeExcelModalBtn"><i data-lucide="x"></i></button>
+            </div>
+
+            <!-- Tabs -->
+            <div class="excel-tabs">
+                <button class="excel-tab active" id="tabImport" data-tab="import">
+                    <i data-lucide="upload"></i> Importar
+                </button>
+                <button class="excel-tab" id="tabExport" data-tab="export">
+                    <i data-lucide="download"></i> Exportar
+                </button>
+            </div>
+
+            <!-- Import Panel -->
+            <div class="excel-panel" id="panelImport">
+                <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 16px;">Importá un archivo <strong>.xlsx</strong> o <strong>.csv</strong>. Columnas soportadas: <em>Cliente/Contacto, Fecha, Producto, Cantidad, Precio</em>.<br><small style="color:var(--accent-color);">✨ Si el cliente no existe, ¡se crea automáticamente con sus artículos!</small></p>
+                <div class="excel-dropzone" id="excelDropzone">
+                    <i data-lucide="upload-cloud"></i>
+                    <p>Arrastrá tu archivo aquí<br><small>o hacé clic para elegirlo</small></p>
+                </div>
+                <label for="excelFileInput" class="btn-primary" style="margin-top: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;">
+                    <i data-lucide="folder-open"></i> Elegir archivo
+                </label>
+            </div>
+
+            <!-- Export Panel -->
+            <div class="excel-panel" id="panelExport" style="display:none;">
+                <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 16px;">Filtrá por rango de fechas. Dejá en blanco para exportar todos los datos.</p>
+                <form id="exportForm" onsubmit="event.preventDefault();">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="exportStartDate">Fecha Inicio</label>
+                            <div class="input-wrapper">
+                                <i data-lucide="calendar" class="field-icon"></i>
+                                <input type="date" id="exportStartDate">
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="exportEndDate">Fecha Fin</label>
+                            <div class="input-wrapper">
+                                <i data-lucide="calendar" class="field-icon"></i>
+                                <input type="date" id="exportEndDate">
+                            </div>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn-primary" id="confirmExportBtn" style="margin-top: 10px;">
+                        <i data-lucide="download"></i> Descargar Excel
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="clientModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Nuevo Cliente</h2>
+                <button class="btn-icon" id="closeModalBtn"><i data-lucide="x"></i></button>
+            </div>
+            <form id="clientForm" onsubmit="event.preventDefault();">
+                <div class="form-group">
+                    <label for="clientNameInput">Nombre Completo *</label>
+                    <div class="input-wrapper">
+                        <i data-lucide="user" class="field-icon"></i>
+                        <input type="text" id="clientNameInput" placeholder="Nombre del cliente" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="clientPhoneInput">Teléfono (Opcional)</label>
+                    <div class="input-wrapper">
+                        <i data-lucide="phone" class="field-icon"></i>
+                        <input type="tel" id="clientPhoneInput" placeholder="Ej. +34 600 000 000">
+                    </div>
+                </div>
+                <button type="submit" class="btn-primary">Guardar Cliente</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- PWA Install Guide Modal -->
+    <div class="modal" id="pwaHelpModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Instalar Aplicación</h2>
+                <button class="btn-icon" id="closePwaHelpModalBtn"><i data-lucide="x"></i></button>
+            </div>
+            <div style="font-size: 14px; line-height: 1.6; color: var(--text-secondary); display: flex; flex-direction: column; gap: 16px;">
+                <p>Esta aplicación se puede instalar en tu dispositivo para usarla sin conexión y a pantalla completa.</p>
+                <div style="background: rgba(0,0,0,0.05); padding: 12px; border-radius: 12px; border: 1px solid var(--border-color);">
+                    <strong>En Android / Chrome:</strong>
+                    <p>Haz clic en el icono de los tres puntos (⠇) de Chrome y selecciona <b>"Instalar aplicación"</b> o <b>"Añadir a pantalla de inicio"</b>.</p>
+                </div>
+                <div style="background: rgba(0,0,0,0.05); padding: 12px; border-radius: 12px; border: 1px solid var(--border-color);">
+                    <strong>En iOS / Safari:</strong>
+                    <p>Pulsa el botón de <b>Compartir</b> (<i data-lucide="share-2" style="width:14px;height:14px;vertical-align:middle;"></i>) y selecciona <b>"Añadir a pantalla de inicio"</b>.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sliding Menu Drawer (Hamburger Menu Content) -->
+    <div class="menu-drawer" id="menuDrawer">
+        <div class="menu-drawer-content" style="max-width: 320px;">
+            <div class="menu-drawer-header">
+                <h2>Menú Principal</h2>
+                <button class="btn-icon" id="closeMenuDrawerBtn"><i data-lucide="x"></i></button>
+            </div>
+            
+            <div class="menu-drawer-body" style="padding: 20px; gap: 10px;">
+                <!-- Navigation Items -->
+                <button class="menu-item-btn active" id="menuNavClientes" style="width: 100%; text-align: left;">
+                    <i data-lucide="users"></i> Clientes
+                </button>
+                <button class="menu-item-btn" id="menuNavDashboard" style="width: 100%; text-align: left;">
+                    <i data-lucide="layout-dashboard"></i> Dashboard
+                </button>
+                <button class="menu-item-btn" id="menuNavSearch" style="width: 100%; text-align: left;">
+                    <i data-lucide="search"></i> Buscar Ventas
+                </button>
+                <button class="menu-item-btn" id="menuNavPending" style="width: 100%; text-align: left;">
+                    <i data-lucide="clock"></i> Cobros Pendientes
+                </button>
+                <button class="menu-item-btn" id="menuNavStock" style="width: 100%; text-align: left;">
+                    <i data-lucide="package"></i> Stock de Productos
+                </button>
+                <button class="menu-item-btn" id="menuNavClientChart" style="width: 100%; text-align: left;">
+                    <i data-lucide="bar-chart-2"></i> Gráfico del Cliente
+                </button>
+                <button class="menu-item-btn" id="menuNavGraficos" style="width: 100%; text-align: left;">
+                    <i data-lucide="pie-chart"></i> Gráfico de Ventas
+                </button>
+                
+                <hr style="border: 0; border-top: 1px solid var(--border-color); margin: 12px 0;">
+                
+                <!-- Quick Actions -->
+                <button class="menu-item-btn" id="menuNavImportHistory" style="width: 100%; text-align: left;">
+                    <i data-lucide="history"></i> Historial de Importaciones
+                </button>
+                <button class="menu-item-btn" id="menuActionImport" style="width: 100%; text-align: left;">
+                    <i data-lucide="upload"></i> Importar Excel / CSV
+                </button>
+                <button class="menu-item-btn" id="menuActionExport" style="width: 100%; text-align: left;">
+                    <i data-lucide="download"></i> Exportar a Excel
+                </button>
+                <button class="menu-item-btn" id="menuActionConfig" style="width: 100%; text-align: left;">
+                    <i data-lucide="settings"></i> Configuración
+                </button>
+                <button class="menu-item-btn" id="installBtn" style="width: 100%; text-align: left;">
+                    <i data-lucide="smartphone"></i> Instalar App
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div class="toast" id="toast">
+        <span id="toastMessage">Operación exitosa</span>
+        <button id="toastActionBtn" class="btn-primary" style="display: none; padding: 4px 8px; font-size: 11px; width: auto; margin-left: 10px;">Deshacer</button>
+    </div>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- SETTINGS MODAL                              -->
+    <!-- ═══════════════════════════════════════════ -->
+    <div class="modal" id="settingsModal">
+        <div class="modal-content" style="max-width: 400px; width: 95%;">
+            <div class="modal-header">
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <div class="stat-icon" style="width:36px;height:36px;border-radius:10px;background:rgba(99, 102, 241, 0.12);color:var(--accent-color);flex-shrink:0;">
+                        <i data-lucide="settings"></i>
+                    </div>
+                    <h2 style="font-size:18px;">Configuración</h2>
+                </div>
+                <button class="btn-icon" id="closeSettingsModalBtn"><i data-lucide="x"></i></button>
+            </div>
+            <div class="form-group" style="margin-top: 15px;">
+                <label for="currencySelect">Moneda Principal</label>
+                <div class="input-wrapper">
+                    <i data-lucide="dollar-sign" class="field-icon"></i>
+                    <select id="currencySelect" style="width: 100%; padding: 10px 10px 10px 35px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--panel-bg); color: var(--text-primary); font-family: inherit; font-size: 14px; outline: none; transition: border-color 0.2s; cursor: pointer; appearance: none;">
+                        <option value="$">Pesos / Dólares ($)</option>
+                        <option value="€">Euros (€)</option>
+                        <option value="£">Libras (£)</option>
+                        <option value="S/">Soles (S/)</option>
+                        <option value="Bs.">Bolívares (Bs.)</option>
+                        <option value="₲">Guaraníes (₲)</option>
+                        <option value="₡">Colones (₡)</option>
+                        <option value="R$">Reales (R$)</option>
+                    </select>
+                </div>
+            </div>
+            <button class="btn-primary" id="saveSettingsBtn" style="margin-top: 10px;">
+                <i data-lucide="save"></i> Guardar Cambios
+            </button>
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- CLIENT FULL HISTORY MODAL                   -->
+    <!-- ═══════════════════════════════════════════ -->
+    <div class="modal" id="clientHistoryModal">
+        <div class="modal-content" style="max-width: 720px; width: 95%; max-height: 88vh; display: flex; flex-direction: column;">
+            <div class="modal-header" style="padding-bottom: 12px; border-bottom: 1px solid var(--border-color);">
+                <div style="display:flex; align-items:center; gap:12px;">
+                    <div class="stat-icon purple" style="width:40px;height:40px;border-radius:12px;flex-shrink:0;">
+                        <i data-lucide="layers"></i>
+                    </div>
+                    <div>
+                        <h2 id="clientHistoryTitle" style="font-size:18px; margin:0;">Historial a Fondo</h2>
+                        <span id="clientHistorySubtitle" style="font-size:12px;color:var(--text-secondary);">Detalle con fecha exacta de carga al sistema</span>
+                    </div>
+                </div>
+                <button class="btn-icon" id="closeClientHistoryModalBtn"><i data-lucide="x"></i></button>
+            </div>
+
+            <!-- Scope selector (Client vs All system purchases) -->
+            <div style="display:flex; gap:8px; padding-top:12px;">
+                <button type="button" class="tab-btn active" id="clientHistoryScopeClient" style="font-size:12px; padding:6px 12px;">
+                    <i data-lucide="user" style="width:13px;height:13px;"></i> <span id="clientHistoryScopeClientLabel">Cliente Actual</span>
+                </button>
+                <button type="button" class="tab-btn" id="clientHistoryScopeAll" style="font-size:12px; padding:6px 12px;">
+                    <i data-lucide="database" style="width:13px;height:13px;"></i> Todas las ventas del sistema
+                </button>
+            </div>
+
+            <!-- Stats bar -->
+            <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:10px; margin-top:12px;">
+                <div style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:10px; padding:10px; text-align:center;">
+                    <div style="font-size:11px; color:var(--text-secondary); text-transform:uppercase; letter-spacing:0.5px;">Total Facturado</div>
+                    <div id="clientHistoryStatsTotal" style="font-size:16px; font-weight:700; color:var(--accent-color); margin-top:2px;">$0</div>
+                </div>
+                <div style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:10px; padding:10px; text-align:center;">
+                    <div style="font-size:11px; color:var(--text-secondary); text-transform:uppercase; letter-spacing:0.5px;">Registros</div>
+                    <div id="clientHistoryStatsCount" style="font-size:16px; font-weight:700; color:var(--text-primary); margin-top:2px;">0</div>
+                </div>
+                <div style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:10px; padding:10px; text-align:center;">
+                    <div style="font-size:11px; color:var(--text-secondary); text-transform:uppercase; letter-spacing:0.5px;">Artículos / Unids</div>
+                    <div id="clientHistoryStatsUnits" style="font-size:16px; font-weight:700; color:var(--text-primary); margin-top:2px;">0</div>
+                </div>
+            </div>
+
+            <!-- Filter / Search toolbar -->
+            <div style="display:flex; gap:8px; margin-top:12px; flex-wrap:wrap;">
+                <div style="flex:1; min-width:180px; position:relative;">
+                    <i data-lucide="search" style="position:absolute; left:10px; top:50%; transform:translateY(-50%); width:14px; height:14px; color:var(--text-muted); pointer-events:none;"></i>
+                    <input type="text" id="clientHistorySearchInput" placeholder="Buscar producto en historial..." style="width:100%; padding:8px 12px 8px 32px; font-size:13px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-card); color:var(--text-primary);">
+                </div>
+                <select id="clientHistorySortSelect" style="padding:8px 12px; font-size:12px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-card); color:var(--text-primary); cursor:pointer;">
+                    <option value="added_desc">🕒 Sumado: Más reciente primero</option>
+                    <option value="added_asc">🕒 Sumado: Más antiguo primero</option>
+                    <option value="date_desc">📅 Fecha de compra: Más nueva</option>
+                    <option value="date_asc">📅 Fecha de compra: Más vieja</option>
+                    <option value="price_desc">💰 Mayor total</option>
+                </select>
+                <select id="clientHistorySourceFilter" style="padding:8px 12px; font-size:12px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-card); color:var(--text-primary); cursor:pointer;">
+                    <option value="all">Todos los orígenes</option>
+                    <option value="excel">📥 Importados por Excel</option>
+                    <option value="manual">✍️ Carga directa</option>
+                </select>
+            </div>
+
+            <!-- Scrollable list -->
+            <div id="clientHistoryBody" style="overflow-y:auto; flex:1; margin-top:14px; padding-right:4px;">
+                <div class="search-empty" id="clientHistoryEmpty">
+                    <i data-lucide="scroll-text" style="width:32px;height:32px;"></i>
+                    <p>No hay compras registradas</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- GLOBAL SEARCH MODAL                        -->
+    <!-- ═══════════════════════════════════════════ -->
+    <div class="modal" id="searchModal">
+        <div class="modal-content" style="max-width:600px; width:95%;">
+            <div class="modal-header">
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <div class="stat-icon purple" style="width:36px;height:36px;border-radius:10px;flex-shrink:0;">
+                        <i data-lucide="search"></i>
+                    </div>
+                    <h2 style="font-size:18px;">Buscar Ventas</h2>
+                </div>
+                <button class="btn-icon" id="closeSearchModalBtn"><i data-lucide="x"></i></button>
+            </div>
+            <div class="search-modal-input">
+                <i data-lucide="search" class="search-icon" style="width:18px;height:18px;"></i>
+                <input type="text" id="globalSearchInput" placeholder="Buscar por cliente o producto..." autocomplete="off">
+            </div>
+            <div id="searchResults" class="search-results">
+                <div class="search-empty" id="searchEmptyState">
+                    <i data-lucide="search" style="width:32px;height:32px;"></i>
+                    <p>Escribí algo para buscar</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- PENDING PAYMENTS MODAL                      -->
+    <!-- ═══════════════════════════════════════════ -->
+    <div class="modal" id="pendingModal">
+        <div class="modal-content" style="max-width:580px; width:95%;">
+            <div class="modal-header">
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <div class="stat-icon" style="width:36px;height:36px;border-radius:10px;background:rgba(251,146,60,0.12);color:#f97316;flex-shrink:0;">
+                        <i data-lucide="clock"></i>
+                    </div>
+                    <h2 style="font-size:18px;">Cobros Pendientes</h2>
+                </div>
+                <button class="btn-icon" id="closePendingModalBtn"><i data-lucide="x"></i></button>
+            </div>
+            <div id="pendingList" class="pending-list">
+                <div class="search-empty" id="pendingEmptyState">
+                    <i data-lucide="check-circle" style="width:32px;height:32px;color:#22c55e;"></i>
+                    <p>¡Sin cobros pendientes! Todo al día.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- STOCK MANAGEMENT MODAL                      -->
+    <!-- ═══════════════════════════════════════════ -->
+    <div class="modal" id="stockModal">
+        <div class="modal-content" style="max-width:580px; width:95%;">
+            <div class="modal-header">
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <div class="stat-icon green" style="width:36px;height:36px;border-radius:10px;flex-shrink:0;">
+                        <i data-lucide="package"></i>
+                    </div>
+                    <h2 style="font-size:18px;">Stock de Productos</h2>
+                </div>
+                <div style="display:flex; gap: 8px; align-items: center;">
+                    <button class="btn-primary" id="importStockBtn" style="padding: 6px 12px; font-size: 12px; border-radius: 8px; width: auto;"><i data-lucide="upload" style="width:14px; height:14px;"></i> Importar</button>
+                    <button class="btn-icon" id="closeStockModalBtn"><i data-lucide="x"></i></button>
+                </div>
+            </div>
+            <!-- Add product form -->
+            <input type="file" id="stockExcelFileInput" accept=".xlsx,.xls,.csv" style="display:none;">
+            <form id="addStockForm" onsubmit="event.preventDefault();" style="margin-bottom:16px;">
+                <div style="display:flex; flex-wrap:wrap; align-items:flex-end; gap:10px;">
+                    <div class="form-group" style="flex:1 1 200px; margin-bottom:0;">
+                        <label for="stockProductName">Nombre del Producto</label>
+                        <div class="input-wrapper">
+                            <i data-lucide="tag" class="field-icon"></i>
+                            <input type="text" id="stockProductName" placeholder="Ej. Café Expreso" required>
+                        </div>
+                    </div>
+                    <div class="form-group" style="flex:1 1 100px; margin-bottom:0;">
+                        <label for="stockQtyInput">Stock Actual</label>
+                        <div class="input-wrapper">
+                            <i data-lucide="hash" class="field-icon"></i>
+                            <input type="number" id="stockQtyInput" min="0" value="10" required>
+                        </div>
+                    </div>
+                    <div class="form-group" style="flex:1 1 100px; margin-bottom:0;">
+                        <label for="stockMinInput">Stock Mínimo</label>
+                        <div class="input-wrapper">
+                            <i data-lucide="alert-triangle" class="field-icon"></i>
+                            <input type="number" id="stockMinInput" min="0" value="3" required>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn-primary" style="flex: 0 0 auto; width:auto; padding:10px 14px; margin-bottom:0;">
+                        <i data-lucide="plus"></i>
+                    </button>
+                </div>
+            </form>
+            <!-- Stock search -->
+            <div class="input-wrapper" style="margin-bottom: 12px;">
+                <i data-lucide="search" class="field-icon"></i>
+                <input type="text" id="stockSearchInput" placeholder="Buscar producto..." style="width: 100%;">
+            </div>
+            <div id="stockList" class="stock-list">
+                <div class="search-empty" id="stockEmptyState">
+                    <i data-lucide="package" style="width:32px;height:32px;"></i>
+                    <p>No hay productos en stock aún</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- IMPORT HISTORY MODAL                        -->
+    <!-- ═══════════════════════════════════════════ -->
+    <div class="modal" id="importHistoryModal">
+        <div class="modal-content" style="max-width:580px; width:95%;">
+            <div class="modal-header">
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <div class="stat-icon gray" style="width:36px;height:36px;border-radius:10px;flex-shrink:0; background:rgba(100,116,139,0.12); color:#64748b;">
+                        <i data-lucide="history"></i>
+                    </div>
+                    <h2 style="font-size:18px;">Historial de Importaciones</h2>
+                </div>
+                <button class="btn-icon" id="closeImportHistoryModalBtn"><i data-lucide="x"></i></button>
+            </div>
+            <div class="excel-tabs" style="margin-top: 16px; margin-bottom: 16px;">
+                <div class="excel-tab active" id="importHistoryTabPurchases">Compras de Clientes</div>
+                <div class="excel-tab" id="importHistoryTabStock">Stock de Productos</div>
+            </div>
+            
+            <div id="importHistoryListPurchases" class="purchase-history-list">
+                <div class="search-empty">
+                    <i data-lucide="file-spreadsheet" style="width:32px;height:32px;"></i>
+                    <p>No hay importaciones recientes de clientes</p>
+                </div>
+            </div>
+            <div id="importHistoryListStock" class="purchase-history-list" style="display:none;">
+                <div class="search-empty">
+                    <i data-lucide="package" style="width:32px;height:32px;"></i>
+                    <p>No hay importaciones recientes de stock</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- PRICE HISTORY MODAL                         -->
+    <!-- ═══════════════════════════════════════════ -->
+    <div class="modal" id="priceHistoryModal">
+        <div class="modal-content" style="max-width:520px; width:95%;">
+            <div class="modal-header">
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <div class="stat-icon" style="width:36px;height:36px;border-radius:10px;background:rgba(6,182,212,0.12);color:#06b6d4;flex-shrink:0;">
+                        <i data-lucide="trending-up"></i>
+                    </div>
+                    <div>
+                        <h2 id="priceHistoryTitle" style="font-size:18px;">Historial de Precios</h2>
+                        <span id="priceHistorySubtitle" style="font-size:12px;color:var(--text-secondary);">Evolución del precio</span>
+                    </div>
+                </div>
+                <button class="btn-icon" id="closePriceHistoryModalBtn"><i data-lucide="x"></i></button>
+            </div>
+            <div style="background:var(--panel-bg);border:1px solid var(--border-color);border-radius:16px;padding:16px;margin-bottom:16px;min-height:180px;position:relative;">
+                <canvas id="priceHistoryChart" style="max-height:180px;"></canvas>
+                <div id="priceHistoryChartEmpty" style="display:none;flex-direction:column;align-items:center;justify-content:center;color:var(--text-muted);gap:8px;padding:30px;">
+                    <i data-lucide="trending-up" style="width:28px;height:28px;"></i>
+                    <p style="font-size:13px;">Solo un registro de precio</p>
+                </div>
+            </div>
+            <div id="priceHistoryList" class="price-history-list"></div>
+        </div>
+    </div>
+
+    <!-- Firebase SDK (v10 compat) -->
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <!-- SheetJS for Excel parsing -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+
+    <!-- App Script -->
+    <script src="app.js?v=22"></script>
+</body>
+</html>
